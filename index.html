@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Emoji Match: Shape Shifter</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Nunito:wght@400;700&display=swap');
+        
+        body {
+            font-family: 'Nunito', sans-serif;
+            overflow-x: hidden;
+        }
+        
+        /* Dynamic Backgrounds for Themes */
+        .bg-classic { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); }
+        .bg-neon { background: linear-gradient(135deg, #0f0c29 0%, #302b63 50%, #24243e 100%); }
+        .bg-nature { background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%); }
+        .bg-cosmic { background: linear-gradient(135deg, #330867 0%, #30cfd0 100%); }
+        
+        .game-bg {
+            background-size: 400% 400%;
+            animation: gradientBG 15s ease infinite;
+            transition: background 0.5s ease;
+        }
+        
+        @keyframes gradientBG {
+            0%, 100% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+        }
+        
+        /* Card Base Styles */
+        .card {
+            perspective: 1000px;
+            cursor: pointer;
+            position: relative;
+        }
+        
+        .card-inner {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            text-align: center;
+            transition: transform 0.6s cubic-bezier(0.4, 0.0, 0.2, 1);
+            transform-style: preserve-3d;
+        }
+        
+        .card.flipped .card-inner {
+            transform: rotateY(180deg);
+        }
+        
+        .card.matched .card-inner {
+            transform: rotateY(180deg) scale(0.9);
+        }
+        
+        .card.matched {
+            animation: matchPulse 0.6s ease;
+        }
+        
+        @keyframes matchPulse {
+            0%, 100% { transform: scale(1); filter: brightness(1); }
+            25% { transform: scale(1.15); filter: brightness(1.3); }
+            50% { transform: scale(1.1); filter: brightness(1.2); }
+        }
+        
+        .card-front, .card-back {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+            transition: all 0.3s ease;
+        }
+        
+        /* Shape Variants */
+        .shape-classic .card-front,
+        .shape-classic .card-back { border-radius: 1rem; }
+        
+        .shape-circle .card-front,
+        .shape-circle .card-back { border-radius: 50%; }
+        
+        .shape-hexagon {
+            clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+        }
+        .shape-hexagon .card-front,
+        .shape-hexagon .card-back {
+            clip-path: inherit;
+            border-radius: 0;
+        }
+        
+        .shape-diamond {
+            transform: rotate(45deg) scale(0.85);
+        }
+        .shape-diamond .card-inner {
+            transform: rotate(0deg); /* Counter rotate content */
+        }
+        .shape-diamond.flipped .card-inner {
+            transform: rotateY(180deg);
+        }
+        .shape-diamond .card-back {
+            transform: rotateY(180deg) rotate(-45deg) scale(1.18);
+        }
+        
+        /* Theme Styles */
+        .theme-classic .card-front {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border: 3px solid rgba(255,255,255,0.3);
+        }
+        
+        .theme-neon .card-front {
+            background: linear-gradient(135deg, #ff00cc 0%, #333399 100%);
+            border: 3px solid #00ffff;
+            box-shadow: 0 0 20px #00ffff, inset 0 0 20px rgba(0,255,255,0.2);
+        }
+        .theme-neon .card-back {
+            border: 3px solid #ff00cc;
+            box-shadow: 0 0 20px #ff00cc;
+        }
+        
+        .theme-nature .card-front {
+            background: linear-gradient(135deg, #134E5E 0%, #71B280 100%);
+            border: 3px solid #7ee787;
+        }
+        .theme-nature .card-back {
+            background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%);
+        }
+        
+        .theme-cosmic .card-front {
+            background: radial-gradient(circle at 30% 30%, #4a00e0, #8e2de2);
+            border: 3px solid #ffd700;
+            box-shadow: 0 0 30px rgba(255,215,0,0.5);
+        }
+        .theme-cosmic .card-back {
+            background: radial-gradient(circle, #1a1a2e 0%, #16213e 100%);
+            border: 3px solid #e94560;
+        }
+        
+        .card-front::after {
+            content: '?';
+            font-size: 2.5rem;
+            font-weight: 900;
+            font-family: 'Orbitron', sans-serif;
+            color: white;
+            text-shadow: 0 2px 10px rgba(0,0,0,0.3);
+        }
+        
+        .card-back {
+            background: white;
+            transform: rotateY(180deg);
+            font-size: 3rem;
+        }
+        
+        /* Effects */
+        .shake {
+            animation: shake 0.5s cubic-bezier(.36,.07,.19,.97) both;
+        }
+        
+        @keyframes shake {
+            10%, 90% { transform: translate3d(-1px, 0, 0); }
+            20%, 80% { transform: translate3d(2px, 0, 0); }
+            30%, 50%, 70% { transform: translate3d(-4px, 0, 0); }
+            40%, 60% { transform: translate3d(4px, 0, 0); }
+        }
+        
+        .float {
+            animation: float 6s ease-in-out infinite;
+        }
+        
+        @keyframes float {
+            0%, 100% { transform: translateY(0) rotate(0deg); }
+            50% { transform: translateY(-15px) rotate(2deg); }
+        }
+        
+        /* Particles */
+        .particle {
+            position: fixed;
+            pointer-events: none;
+            z-index: 100;
+            animation: particle-explode 1s ease-out forwards;
+        }
+        
+        @keyframes particle-explode {
+            0% {
+                transform: translate(0, 0) rotate(0deg) scale(1);
+                opacity: 1;
+            }
+            100% {
+                transform: translate(var(--tx), var(--ty)) rotate(720deg) scale(0);
+                opacity: 0;
+            }
+        }
+        
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.37);
+        }
+        
+        /* UI Controls */
+        .theme-btn {
+            transition: all 0.3s ease;
+        }
+        .theme-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(0,0,0,0.2);
+        }
+        .theme-btn.active {
+            ring: 3px solid white;
+            transform: scale(1.1);
+        }
+        
+        /* Audio Visualizer Bars */
+        .audio-bar {
+            width: 4px;
+            background: white;
+            border-radius: 2px;
+            animation: audio-dance 0.5s ease-in-out infinite alternate;
+        }
+        @keyframes audio-dance {
+            from { height: 4px; }
+            to { height: 20px; }
+        }
+    </style>
+</head>
+<body class="game-bg bg-classic min-h-screen flex items-center justify-center p-4" id="gameBody">
+    <div class="max-w-4xl w-full">
+        <!-- Header -->
+        <div class="text-center mb-6">
+            <h1 class="text-5xl md:text-6xl font-black text-white mb-2 tracking-tight float drop-shadow-[0_5px_5px_rgba(0,0,0,0.3)]" style="font-family: 'Orbitron', sans-serif;">
+                EMOJI MATCH
+            </h1>
+            <p class="text-white/90 text-lg font-medium tracking-wide">Find the pairs • Feel the beat</p>
+        </div>
+        
+        <!-- Controls Panel -->
+        <div class="glass-panel rounded-2xl p-4 mb-6 mx-auto max-w-2xl">
+            <div class="flex flex-col gap-4">
+                <!-- Stats Row -->
+                <div class="flex justify-between items-center text-white">
+                    <div class="flex gap-6">
+                        <div class="text-center">
+                            <div class="text-xs uppercase tracking-widest opacity-70 font-bold">Moves</div>
+                            <div class="text-2xl font-black" id="moves">0</div>
+                        </div>
+                        <div class="text-center">
+                            <div class="text-xs uppercase tracking-widest opacity-70 font-bold">Time</div>
+                            <div class="text-2xl font-black" id="time">0s</div>
+                        </div>
+                    </div>
+                    
+                    <!-- Audio Toggle -->
+                    <button onclick="toggleAudio()" id="audioBtn" class="flex items-center gap-2 bg-white/20 hover:bg-white/30 px-4 py-2 rounded-full transition-all border border-white/30">
+                        <span id="audioIcon">🔇</span>
+                        <div class="flex gap-1 h-5 items-end" id="visualizer" style="display:none;">
+                            <div class="audio-bar" style="animation-delay: 0s;"></div>
+                            <div class="audio-bar" style="animation-delay: 0.1s;"></div>
+                            <div class="audio-bar" style="animation-delay: 0.2s;"></div>
+                            <div class="audio-bar" style="animation-delay: 0.3s;"></div>
+                        </div>
+                        <span class="font-bold text-sm hidden sm:inline" id="audioText">Sound Off</span>
+                    </button>
+                </div>
+                
+                <!-- Theme & Shape Selectors -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 border-t border-white/20 pt-3">
+                    <!-- Themes -->
+                    <div class="flex gap-2 justify-center sm:justify-start">
+                        <span class="text-white/70 text-sm font-bold self-center mr-1">Theme:</span>
+                        <button onclick="setTheme('classic')" class="theme-btn active w-8 h-8 rounded-full bg-gradient-to-br from-blue-500 to-purple-600 border-2 border-white/50" title="Classic"></button>
+                        <button onclick="setTheme('neon')" class="theme-btn w-8 h-8 rounded-full bg-gradient-to-br from-pink-500 to-cyan-500 border-2 border-white/50" title="Neon"></button>
+                        <button onclick="setTheme('nature')" class="theme-btn w-8 h-8 rounded-full bg-gradient-to-br from-green-500 to-teal-600 border-2 border-white/50" title="Nature"></button>
+                        <button onclick="setTheme('cosmic')" class="theme-btn w-8 h-8 rounded-full bg-gradient-to-br from-purple-600 to-yellow-400 border-2 border-white/50" title="Cosmic"></button>
+                    </div>
+                    
+                    <!-- Shapes -->
+                    <div class="flex gap-2 justify-center sm:justify-end">
+                        <span class="text-white/70 text-sm font-bold self-center mr-1">Shape:</span>
+                        <button onclick="setShape('classic')" class="theme-btn active px-3 py-1 rounded-lg bg-white/20 text-white text-xs font-bold border border-white/30 hover:bg-white/30">■</button>
+                        <button onclick="setShape('circle')" class="theme-btn px-3 py-1 rounded-lg bg-white/20 text-white text-xs font-bold border border-white/30 hover:bg-white/30">●</button>
+                        <button onclick="setShape('hexagon')" class="theme-btn px-3 py-1 rounded-lg bg-white/20 text-white text-xs font-bold border border-white/30 hover:bg-white/30">⬡</button>
+                        <button onclick="setShape('diamond')" class="theme-btn px-3 py-1 rounded-lg bg-white/20 text-white text-xs font-bold border border-white/30 hover:bg-white/30">◆</button>
+                    </div>
+                </div>
+                
+                <!-- New Game Button -->
+                <button onclick="initGame()" class="w-full bg-white/20 hover:bg-white/30 transition-all py-3 rounded-xl font-bold text-white border border-white/30 hover:scale-[1.02] active:scale-95 flex items-center justify-center gap-2 group">
+                    <span class="group-hover:rotate-180 transition-transform duration-500">↺</span> New Game
+                </button>
+            </div>
+        </div>
+        
+        <!-- Game Grid -->
+        <div id="game-grid" class="grid grid-cols-4 gap-3 sm:gap-4 aspect-square max-w-lg mx-auto theme-classic shape-classic">
+            <!-- Cards generated by JS -->
+        </div>
+        
+        <!-- Win Modal -->
+        <div id="win-modal" class="fixed inset-0 bg-black/70 backdrop-blur-md flex items-center justify-center z-50 hidden opacity-0 transition-opacity duration-500">
+            <div class="bg-white rounded-3xl p-8 max-w-sm w-full mx-4 transform scale-0 transition-transform duration-500 text-center shadow-2xl relative overflow-hidden">
+                <div class="absolute inset-0 bg-gradient-to-br from-purple-100 to-pink-100 opacity-50"></div>
+                <div class="relative z-10">
+                    <div class="text-6xl mb-4 animate-bounce">🏆</div>
+                    <h2 class="text-4xl font-black text-gray-800 mb-2" style="font-family: 'Orbitron', sans-serif;">VICTORY!</h2>
+                    <p class="text-gray-600 mb-2">Matched in <span id="final-moves" class="font-bold text-purple-600 text-xl"></span> moves</p>
+                    <p class="text-sm text-gray-500 mb-6">Time: <span id="final-time" class="font-bold"></span></p>
+                    
+                    <div class="flex gap-2 mb-6 justify-center">
+                        <button onclick="setTheme('neon'); initGame();" class="px-3 py-1 rounded-full bg-pink-500 text-white text-xs font-bold hover:scale-110 transition">Neon Mode</button>
+                        <button onclick="setShape('circle'); initGame();" class="px-3 py-1 rounded-full bg-blue-500 text-white text-xs font-bold hover:scale-110 transition">Circles</button>
+                    </div>
+                    
+                    <button onclick="initGame()" class="w-full bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white font-bold py-4 rounded-xl transition-all transform hover:scale-105 active:scale-95 shadow-lg text-lg">
+                        Play Again ↺
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Game Data
+        const emojiSets = {
+            classic: ['🎮', '🎯', '🎨', '🎭', '🎪', '🎬', '🎸', '🎲'],
+            neon: ['⚡', '🔥', '💎', '👾', '🤖', '🚀', '🌟', '💜'],
+            nature: ['🌸', '🍄', '🌵', '🦋', '🐢', '🌿', '🌻', '🦜'],
+            cosmic: ['🌙', '☄️', '🪐', '👽', '🌌', '🔭', '🛸', '⭐']
+        };
+        
+        let currentTheme = 'classic';
+        let currentShape = 'classic';
+        let cards = [];
+        let flippedCards = [];
+        let matchedPairs = 0;
+        let moves = 0;
+        let gameStarted = false;
+        let startTime;
+        let timerInterval;
+        let audioEnabled = false;
+        let bgMusic;
+        
+        // Audio Setup using Tone.js
+        const synth = new Tone.PolySynth(Tone.Synth).toDestination();
+        const membrane = new Tone.MembraneSynth().toDestination();
+        const metal = new Tone.MetalSynth({
+            frequency: 200,
+            envelope: { attack: 0.001, decay: 0.1, release: 0.01 },
+            harmonicity: 5.1,
+            modulationIndex: 32,
+            resonance: 4000,
+            octaves: 1.5
+        }).toDestination();
+        
+        const winSynth = new Tone.Synth({
+            oscillator: { type: "fatsawtooth" },
+            envelope: { attack: 0.1, decay: 0.3, sustain: 0.5, release: 1 }
+        }).toDestination();
+        
+        async function toggleAudio() {
+            if (!audioEnabled) {
+                await Tone.start();
+                audioEnabled = true;
+                document.getElementById('audioIcon').textContent = '🔊';
+                document.getElementById('audioText').textContent = 'Sound On';
+                document.getElementById('visualizer').style.display = 'flex';
+                startBackgroundMusic();
+            } else {
+                audioEnabled = false;
+                Tone.Transport.stop();
+                document.getElementById('audioIcon').textContent = '🔇';
+                document.getElementById('audioText').textContent = 'Sound Off';
+                document.getElementById('visualizer').style.display = 'none';
+            }
+        }
+        
+        function startBackgroundMusic() {
+            if (!audioEnabled) return;
+            
+            // Simple ambient loop
+            const loop = new Tone.Loop(time => {
+                synth.triggerAttackRelease(["C4", "E4", "G4"], "8n", time);
+                synth.triggerAttackRelease(["C3"], "2n", time + 0.5);
+            }, "2n").start(0);
+            
+            Tone.Transport.bpm.value = 80;
+            Tone.Transport.start();
+        }
+        
+        function playFlipSound() {
+            if (!audioEnabled) return;
+            membrane.triggerAttackRelease("C2", "16n");
+        }
+        
+        function playMatchSound() {
+            if (!audioEnabled) return;
+            // Happy major chord arpeggio
+            const now = Tone.now();
+            metal.triggerAttackRelease("32n", now);
+            synth.triggerAttackRelease("C5", "16n", now + 0.1);
+            synth.triggerAttackRelease("E5", "16n", now + 0.2);
+            synth.triggerAttackRelease("G5", "8n", now + 0.3);
+        }
+        
+        function playErrorSound() {
+            if (!audioEnabled) return;
+            synth.triggerAttackRelease(["C3", "F#3"], "8n");
+        }
+        
+        function playWinSound() {
+            if (!audioEnabled) return;
+            const now = Tone.now();
+            winSynth.triggerAttackRelease("C4", "8n", now);
+            winSynth.triggerAttackRelease("E4", "8n", now + 0.2);
+            winSynth.triggerAttackRelease("G4", "8n", now + 0.4);
+            winSynth.triggerAttackRelease("C5", "2n", now + 0.6);
+        }
+        
+        // Particle Effects
+        function createParticles(x, y, colors) {
+            const shapes = ['circle', 'square', 'triangle', 'star'];
+            const particleCount = 12;
+            
+            for (let i = 0; i < particleCount; i++) {
+                const particle = document.createElement('div');
+                particle.className = 'particle';
+                
+                const shape = shapes[Math.floor(Math.random() * shapes.length)];
+                const color = colors[Math.floor(Math.random() * colors.length)];
+                const size = Math.random() * 15 + 10;
+                const angle = (Math.PI * 2 * i) / particleCount;
+                const velocity = Math.random() * 100 + 100;
+                const tx = Math.cos(angle) * velocity;
+                const ty = Math.sin(angle) * velocity;
+                
+                particle.style.left = x + 'px';
+                particle.style.top = y + 'px';
+                particle.style.width = size + 'px';
+                particle.style.height = size + 'px';
+                particle.style.setProperty('--tx', tx + 'px');
+                particle.style.setProperty('--ty', ty + 'px');
+                particle.style.backgroundColor = shape === 'circle' || shape === 'square' ? color : 'transparent';
+                
+                if (shape === 'circle') {
+                    particle.style.borderRadius = '50%';
+                } else if (shape === 'triangle') {
+                    particle.style.width = '0';
+                    particle.style.height = '0';
+                    particle.style.backgroundColor = 'transparent';
+                    particle.style.borderLeft = `${size/2}px solid transparent`;
+                    particle.style.borderRight = `${size/2}px solid transparent`;
+                    particle.style.borderBottom = `${size}px solid ${color}`;
+                } else if (shape === 'star') {
+                    particle.style.clipPath = 'polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%)';
+                    particle.style.backgroundColor = color;
+                }
+                
+                document.body.appendChild(particle);
+                setTimeout(() => particle.remove(), 1000);
+            }
+        }
+        
+        function setTheme(theme) {
+            currentTheme = theme;
+            const body = document.getElementById('gameBody');
+            const grid = document.getElementById('game-grid');
+            
+            // Update background
+            body.className = `game-bg bg-${theme} min-h-screen flex items-center justify-center p-4`;
+            
+            // Update grid theme class
+            grid.className = grid.className.replace(/theme-\w+/, `theme-${theme}`);
+            
+            // Update active button
+            document.querySelectorAll('.theme-btn').forEach(btn => {
+                if (btn.onclick && btn.onclick.toString().includes(theme) && btn.onclick.toString().includes('setTheme')) {
+                    btn.classList.add('active');
+                } else if (btn.onclick && btn.onclick.toString().includes('setTheme')) {
+                    btn.classList.remove('active');
+                }
+            });
+            
+            initGame();
+        }
+        
+        function setShape(shape) {
+            currentShape = shape;
+            const grid = document.getElementById('game-grid');
+            
+            // Remove old shape classes
+            grid.className = grid.className.replace(/shape-\w+/, `shape-${shape}`);
+            
+            // Update active button
+            document.querySelectorAll('.theme-btn').forEach(btn => {
+                if (btn.onclick && btn.onclick.toString().includes(shape) && btn.onclick.toString().includes('setShape')) {
+                    btn.classList.add('active');
+                } else if (btn.onclick && btn.onclick.toString().includes('setShape')) {
+                    btn.classList.remove('active');
+                }
+            });
+            
+            initGame();
+        }
+        
+        function shuffle(array) {
+            return array.sort(() => Math.random() - 0.5);
+        }
+        
+        function initGame() {
+            cards = [];
+            flippedCards = [];
+            matchedPairs = 0;
+            moves = 0;
+            gameStarted = false;
+            clearInterval(timerInterval);
+            
+            document.getElementById('moves').textContent = '0';
+            document.getElementById('time').textContent = '0s';
+            
+            // Hide modal
+            const modal = document.getElementById('win-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('opacity-100');
+            modal.querySelector('div').classList.remove('scale-100');
+            modal.querySelector('div').classList.add('scale-0');
+            
+            // Create pairs and shuffle
+            const currentEmojis = emojiSets[currentTheme];
+            const pairs = [...currentEmojis, ...currentEmojis];
+            const shuffled = shuffle(pairs);
+            
+            // Generate HTML
+            const grid = document.getElementById('game-grid');
+            grid.innerHTML = '';
+            
+            shuffled.forEach((emoji, index) => {
+                const card = document.createElement('div');
+                card.className = `card aspect-square ${currentShape === 'diamond' ? 'shape-diamond' : ''}`;
+                card.dataset.emoji = emoji;
+                card.dataset.index = index;
+                card.onclick = () => flipCard(card);
+                
+                card.innerHTML = `
+                    <div class="card-inner">
+                        <div class="card-front"></div>
+                        <div class="card-back flex items-center justify-center">${emoji}</div>
+                    </div>
+                `;
+                
+                grid.appendChild(card);
+                cards.push(card);
+            });
+        }
+        
+        function flipCard(card) {
+            if (card.classList.contains('flipped') || 
+                card.classList.contains('matched') || 
+                flippedCards.length >= 2) return;
+            
+            if (!gameStarted) {
+                gameStarted = true;
+                startTime = Date.now();
+                timerInterval = setInterval(updateTimer, 1000);
+            }
+            
+            playFlipSound();
+            card.classList.add('flipped');
+            flippedCards.push(card);
+            
+            if (flippedCards.length === 2) {
+                moves++;
+                document.getElementById('moves').textContent = moves;
+                checkMatch();
+            }
+        }
+        
+        function checkMatch() {
+            const [card1, card2] = flippedCards;
+            const match = card1.dataset.emoji === card2.dataset.emoji;
+            
+            if (match) {
+                setTimeout(() => {
+                    card1.classList.add('matched');
+                    card2.classList.add('matched');
+                    
+                    // Particle explosion at card center
+                    const rect1 = card1.getBoundingClientRect();
+                    const rect2 = card2.getBoundingClientRect();
+                    const colors = currentTheme === 'neon' ? ['#ff00cc', '#00ffff', '#ff0066'] :
+                                  currentTheme === 'nature' ? ['#7ee787', '#38ef7d', '#134E5E'] :
+                                  currentTheme === 'cosmic' ? ['#ffd700', '#e94560', '#30cfd0'] :
+                                  ['#667eea', '#764ba2', '#f093fb'];
+                    
+                    createParticles(rect1.left + rect1.width/2, rect1.top + rect1.height/2, colors);
+                    setTimeout(() => {
+                        createParticles(rect2.left + rect2.width/2, rect2.top + rect2.height/2, colors);
+                    }, 100);
+                    
+                    playMatchSound();
+                    matchedPairs++;
+                    flippedCards = [];
+                    
+                    if (matchedPairs === 8) {
+                        endGame();
+                    }
+                }, 500);
+            } else {
+                setTimeout(() => {
+                    card1.classList.add('shake');
+                    card2.classList.add('shake');
+                    playErrorSound();
+                }, 400);
+                
+                setTimeout(() => {
+                    card1.classList.remove('flipped', 'shake');
+                    card2.classList.remove('flipped', 'shake');
+                    flippedCards = [];
+                }, 1000);
+            }
+        }
+        
+        function updateTimer() {
+            const elapsed = Math.floor((Date.now() - startTime) / 1000);
+            document.getElementById('time').textContent = elapsed + 's';
+        }
+        
+        function endGame() {
+            clearInterval(timerInterval);
+            const finalTime = document.getElementById('time').textContent;
+            
+            playWinSound();
+            
+            // Celebration particles everywhere
+            for (let i = 0; i < 5; i++) {
+                setTimeout(() => {
+                    createParticles(
+                        Math.random() * window.innerWidth,
+                        Math.random() * window.innerHeight,
+                        ['#ffd700', '#ff6b6b', '#4ecdc4', '#45b7d1', '#f9ca24']
+                    );
+                }, i * 200);
+            }
+            
+            setTimeout(() => {
+                document.getElementById('final-moves').textContent = moves;
+                document.getElementById('final-time').textContent = finalTime;
+                const modal = document.getElementById('win-modal');
+                modal.classList.remove('hidden');
+                modal.offsetHeight;
+                modal.classList.add('opacity-100');
+                modal.querySelector('div').classList.remove('scale-0');
+                modal.querySelector('div').classList.add('scale-100');
+            }, 1500);
+        }
+        
+        // Initialize
+        initGame();
+    </script>
+</body>
+</html>
